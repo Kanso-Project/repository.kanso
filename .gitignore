@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
+.ruff_cache/
+.benchmarks/
+dist/
+dist_pages/
+repo/zips/
+omega/zips/
+piers/zips/
+.DS_Store
+thumbs.db

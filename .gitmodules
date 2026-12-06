@@ -1,0 +1,52 @@
+[submodule "repo/resource.images.studios.kanso.coloured"]
+	path = repo/resource.images.studios.kanso.coloured
+	url = https://github.com/Kanso-Project/resource.images.studios.kanso.coloured.git
+	branch = main
+[submodule "repo/resource.images.studios.kanso.white"]
+	path = repo/resource.images.studios.kanso.white
+	url = https://github.com/Kanso-Project/resource.images.studios.kanso.white.git
+	branch = main
+[submodule "omega/plugin.video.kanso"]
+	path = omega/plugin.video.kanso
+	url = https://github.com/Kanso-Project/plugin.video.kanso.git
+	branch = omega
+[submodule "omega/service.kanso"]
+	path = omega/service.kanso
+	url = https://github.com/Kanso-Project/service.kanso.git
+	branch = omega
+[submodule "omega/context.kanso"]
+	path = omega/context.kanso
+	url = https://github.com/Kanso-Project/context.kanso.git
+	branch = omega
+[submodule "omega/service.subtitles.kanso"]
+	path = omega/service.subtitles.kanso
+	url = https://github.com/Kanso-Project/service.subtitles.kanso.git
+	branch = omega
+[submodule "omega/metadata.anime.kanso"]
+	path = omega/metadata.anime.kanso
+	url = https://github.com/Kanso-Project/metadata.anime.kanso.git
+	branch = main
+[submodule "omega/service.kanso.flaresolverr"]
+	path = omega/service.kanso.flaresolverr
+	url = https://github.com/Kanso-Project/service.kanso.flaresolverr.git
+	branch = main
+[submodule "omega/service.kanso.megacloud"]
+	path = omega/service.kanso.megacloud
+	url = https://github.com/Kanso-Project/service.kanso.megacloud.git
+	branch = main
+[submodule "piers/plugin.video.kanso"]
+	path = piers/plugin.video.kanso
+	url = https://github.com/Kanso-Project/plugin.video.kanso.git
+	branch = piers
+[submodule "piers/service.kanso"]
+	path = piers/service.kanso
+	url = https://github.com/Kanso-Project/service.kanso.git
+	branch = piers
+[submodule "piers/context.kanso"]
+	path = piers/context.kanso
+	url = https://github.com/Kanso-Project/context.kanso.git
+	branch = piers
+[submodule "piers/service.subtitles.kanso"]
+	path = piers/service.subtitles.kanso
+	url = https://github.com/Kanso-Project/service.subtitles.kanso.git
+	branch = piers

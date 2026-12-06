@@ -1,0 +1,6 @@
+Changelog v2.0.0 (2026-12-05):
+- Restructure repository into dedicated repo/ (universal), omega/ (Kodi 21), and piers/ (Kodi 22) channels.
+- Upgrade manifests to gzip-compressed addons.xml.gz with SHA-256 checksums and per-ZIP .sha256 verification.
+
+Changelog v1.0.0 (2026-12-05):
+- Initial Kanso Project Repository release pointing to https://kanso-project.github.io/.

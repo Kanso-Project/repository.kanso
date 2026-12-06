@@ -1,0 +1,9 @@
+================================
+[B]KANSO REPOSITORY v2.0.0[/B]
+Multi-Version Kodi Channels
+================================
+
+v2.0.0 Highlights:
+  * Dedicated Kodi 21 (Omega) and Kodi 22 (Piers) channels
+  * Universal repo/ channel for repository & studio icon packs
+  * SHA-256 verification & gzip-compressed addons.xml.gz

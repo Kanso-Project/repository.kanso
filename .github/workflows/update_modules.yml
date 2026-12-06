@@ -1,0 +1,110 @@
+name: Update Modules & Publish Pages
+
+on:
+  repository_dispatch:
+    types: [update]
+  workflow_dispatch:
+    inputs:
+      channel:
+        description: Channel to sync (all, repo, omega, piers)
+        required: false
+        default: all
+        type: choice
+        options: [all, repo, omega, piers]
+      sync_remote:
+        description: Pull latest remote branch tips for selected channel submodules
+        required: false
+        default: false
+        type: boolean
+  push:
+    branches: [main]
+    paths:
+      - 'repo/repository.kanso/**'
+      - '_repo_generator.py'
+      - '.gitmodules'
+
+concurrency:
+  group: kanso-repo-publish
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository.kanso
+        uses: actions/checkout@v6
+        with:
+          submodules: recursive
+          fetch-depth: 0
+          token: ${{ secrets.KANSO_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: '3.12'
+
+      - name: Install oxipng
+        run: |
+          if ! command -v oxipng >/dev/null 2>&1; then
+            (sudo apt-get update -qq && sudo apt-get install -y -qq oxipng) || true
+          fi
+
+      - name: Update Submodule Pointer
+        run: |
+          if [ "${{ github.event_name }}" = "repository_dispatch" ]; then
+            ADDON_ID="${{ github.event.client_payload.addon_id }}"
+            CHANNEL="${{ github.event.client_payload.channel }}"
+            TAG="${{ github.event.client_payload.tag }}"
+            SUBPATH="${CHANNEL}/${ADDON_ID}"
+            echo "Pinning ${SUBPATH} to tag ${TAG}"
+            if [ ! -d "$SUBPATH" ]; then
+              echo "ERROR: Submodule path $SUBPATH does not exist."
+              exit 1
+            fi
+            git -C "$SUBPATH" fetch --tags origin
+            git -C "$SUBPATH" checkout --detach "refs/tags/${TAG}"
+          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.sync_remote }}" = "true" ]; then
+            if [ "${{ inputs.channel }}" = "all" ]; then
+              git submodule update --init --recursive --remote --checkout
+            else
+              git submodule update --init --recursive --remote --checkout "${{ inputs.channel }}/*"
+            fi
+          fi
+
+      - name: Commit Updated Submodule Pointers
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if ! git diff --cached --quiet; then
+            if [ "${{ github.event_name }}" = "repository_dispatch" ]; then
+              MSG="chore(repo): update ${{ github.event.client_payload.channel }}/${{ github.event.client_payload.addon_id }} to ${{ github.event.client_payload.tag }}"
+            else
+              MSG="chore(repo): sync submodule pointers"
+            fi
+            git commit --no-gpg-sign -m "$MSG"
+            git push origin HEAD:main
+          fi
+
+      - name: Generate Multi-Channel Repository
+        run: |
+          python3 _repo_generator.py --optimize-pngs --output-dir dist_pages
+
+      - name: Deploy Zero-Bloat Orphan Build to kanso-project.github.io
+        env:
+          KANSO_REPO_TOKEN: ${{ secrets.KANSO_REPO_TOKEN }}
+        run: |
+          if [ -z "$KANSO_REPO_TOKEN" ]; then
+            echo "KANSO_REPO_TOKEN not configured; skipping GitHub Pages deploy."
+            exit 0
+          fi
+          cd dist_pages
+          git init -b main
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit --no-gpg-sign -m "chore(pages): publish multi-channel repository"
+          git push --force "https://x-access-token:${KANSO_REPO_TOKEN}@github.com/Kanso-Project/kanso-project.github.io.git" main:main
