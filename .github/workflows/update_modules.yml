@@ -41,6 +41,13 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.KANSO_REPO_TOKEN || secrets.GITHUB_TOKEN }}
 
+      - name: Sync Latest Main & Submodules Before Update
+        run: |
+          git fetch origin main
+          git checkout -B main origin/main
+          git submodule sync --recursive
+          git submodule update --init --recursive
+
       - name: Set up Python 3.12
         uses: actions/setup-python@v6
         with:
@@ -90,6 +97,8 @@ jobs:
             fi
             git commit --no-gpg-sign -m "$MSG"
             git pull --rebase origin main || true
+            git submodule sync --recursive
+            git submodule update --init --recursive
             git push origin HEAD:main
           fi
 
