@@ -1,0 +1,7 @@
+========================
+[B]KANSO REPO v1.0.0[/B]
+Initial GitHub Pages Release
+========================
+
+v1.0.0 Highlights:
+  * Point repository manifest exclusively to https://kanso-project.github.io/

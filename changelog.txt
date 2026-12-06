@@ -1,0 +1,2 @@
+Changelog v1.0.0 (2026-12-05):
+- Initial Kanso-Project release pointing to GitHub Pages (`https://kanso-project.github.io/`).
