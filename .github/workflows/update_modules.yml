@@ -60,12 +60,15 @@ jobs:
             TAG="${{ github.event.client_payload.tag }}"
             SUBPATH="${CHANNEL}/${ADDON_ID}"
             echo "Pinning ${SUBPATH} to tag ${TAG}"
-            if [ ! -d "$SUBPATH" ]; then
+            if [ "$ADDON_ID" = "repository.kanso" ]; then
+              echo "repository.kanso is in-tree; skipping submodule checkout."
+            elif [ -d "$SUBPATH" ]; then
+              git -C "$SUBPATH" fetch --tags origin
+              git -C "$SUBPATH" checkout --detach "refs/tags/${TAG}"
+            else
               echo "ERROR: Submodule path $SUBPATH does not exist."
               exit 1
             fi
-            git -C "$SUBPATH" fetch --tags origin
-            git -C "$SUBPATH" checkout --detach "refs/tags/${TAG}"
           elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.sync_remote }}" = "true" ]; then
             if [ "${{ inputs.channel }}" = "all" ]; then
               git submodule update --init --recursive --remote --checkout
@@ -86,6 +89,7 @@ jobs:
               MSG="chore(repo): sync submodule pointers"
             fi
             git commit --no-gpg-sign -m "$MSG"
+            git pull --rebase origin main || true
             git push origin HEAD:main
           fi
 
