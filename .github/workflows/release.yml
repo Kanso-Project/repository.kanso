@@ -5,6 +5,9 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
   release:
     uses: Kanso-Project/.github/.github/workflows/reusable-kodi-release.yml@main
