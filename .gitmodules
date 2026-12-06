@@ -54,3 +54,11 @@
 	path = piers/service.kanso.megacloud
 	url = https://github.com/Kanso-Project/service.kanso.megacloud.git
 	branch = piers
+[submodule "omega/service.scraper.kanso"]
+	path = omega/service.scraper.kanso
+	url = https://github.com/Kanso-Project/service.scraper.kanso.git
+	branch = omega
+[submodule "piers/service.scraper.kanso"]
+	path = piers/service.scraper.kanso
+	url = https://github.com/Kanso-Project/service.scraper.kanso.git
+	branch = piers

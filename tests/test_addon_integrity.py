@@ -78,11 +78,13 @@ class TestRepositoryKanso(unittest.TestCase):
             'omega/metadata.anime.kanso',
             'omega/service.kanso.flaresolverr',
             'omega/service.kanso.megacloud',
+            'omega/service.scraper.kanso',
             'piers/plugin.video.kanso',
             'piers/service.kanso',
             'piers/context.kanso',
             'piers/service.subtitles.kanso',
             'piers/service.kanso.megacloud',
+            'piers/service.scraper.kanso',
         }
         self.assertEqual(paths, expected)
 
@@ -100,8 +102,8 @@ class TestRepositoryKanso(unittest.TestCase):
             channels = _repo_generator.generate_repository(REPO_ROOT, tmp, optimize_pngs=False)
             _repo_generator.verify_output(tmp)
             self.assertEqual(len(channels['repo']), 3)
-            self.assertEqual(len(channels['omega']), 7)
-            self.assertEqual(len(channels['piers']), 5)
+            self.assertEqual(len(channels['omega']), 8)
+            self.assertEqual(len(channels['piers']), 6)
 
             with open(os.path.join(tmp, 'omega', 'zips', 'addons.xml.gz'), 'rb') as f:
                 gz = f.read()
