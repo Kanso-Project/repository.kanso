@@ -33,7 +33,7 @@
 [submodule "omega/service.kanso.megacloud"]
 	path = omega/service.kanso.megacloud
 	url = https://github.com/Kanso-Project/service.kanso.megacloud.git
-	branch = main
+	branch = omega
 [submodule "piers/plugin.video.kanso"]
 	path = piers/plugin.video.kanso
 	url = https://github.com/Kanso-Project/plugin.video.kanso.git
@@ -49,4 +49,8 @@
 [submodule "piers/service.subtitles.kanso"]
 	path = piers/service.subtitles.kanso
 	url = https://github.com/Kanso-Project/service.subtitles.kanso.git
+	branch = piers
+[submodule "piers/service.kanso.megacloud"]
+	path = piers/service.kanso.megacloud
+	url = https://github.com/Kanso-Project/service.kanso.megacloud.git
 	branch = piers

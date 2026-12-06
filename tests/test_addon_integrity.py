@@ -82,6 +82,7 @@ class TestRepositoryKanso(unittest.TestCase):
             'piers/service.kanso',
             'piers/context.kanso',
             'piers/service.subtitles.kanso',
+            'piers/service.kanso.megacloud',
         }
         self.assertEqual(paths, expected)
 
@@ -100,7 +101,7 @@ class TestRepositoryKanso(unittest.TestCase):
             _repo_generator.verify_output(tmp)
             self.assertEqual(len(channels['repo']), 3)
             self.assertEqual(len(channels['omega']), 7)
-            self.assertEqual(len(channels['piers']), 4)
+            self.assertEqual(len(channels['piers']), 5)
 
             with open(os.path.join(tmp, 'omega', 'zips', 'addons.xml.gz'), 'rb') as f:
                 gz = f.read()
