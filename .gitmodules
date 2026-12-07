@@ -62,3 +62,11 @@
 	path = piers/service.scraper.kanso
 	url = https://github.com/Kanso-Project/service.scraper.kanso.git
 	branch = piers
+[submodule "omega/plugin.autowidget.kanso"]
+	path = omega/plugin.autowidget.kanso
+	url = https://github.com/Kanso-Project/plugin.autowidget.kanso.git
+	branch = omega
+[submodule "piers/plugin.autowidget.kanso"]
+	path = piers/plugin.autowidget.kanso
+	url = https://github.com/Kanso-Project/plugin.autowidget.kanso.git
+	branch = piers
