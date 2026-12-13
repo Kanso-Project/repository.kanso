@@ -115,3 +115,52 @@ class TestRepositoryKanso(unittest.TestCase):
             omega_ids = {el.get('id') for el in ET.fromstring(gzip.decompress(gz)).findall('addon')}
             self.assertIn('plugin.video.kanso', omega_ids)
             self.assertIn('metadata.anime.kanso', omega_ids)
+
+    def test_deterministic_zip_and_incremental_previous_dir_reuse(self):
+        import zipfile
+
+        with tempfile.TemporaryDirectory() as src_tmp, \
+             tempfile.TemporaryDirectory() as out1, \
+             tempfile.TemporaryDirectory() as out2, \
+             tempfile.TemporaryDirectory() as rel_dir:
+            addon_dir = os.path.join(src_tmp, 'omega', 'plugin.test.demo')
+            os.makedirs(addon_dir, exist_ok=True)
+            addon_xml = (
+                '<?xml version="1.0" encoding="UTF-8"?>\n'
+                '<addon id="plugin.test.demo" name="Demo" version="1.0.0.omega.1" provider-name="Kanso">\n'
+                '  <extension point="xbmc.addon.metadata"><summary>Demo</summary></extension>\n'
+                '</addon>\n'
+            )
+            with open(os.path.join(addon_dir, 'addon.xml'), 'w', encoding='utf-8') as f:
+                f.write(addon_xml)
+            with open(os.path.join(addon_dir, 'main.py'), 'w', encoding='utf-8') as f:
+                f.write('print("hello")\n')
+
+            # Two independent runs produce byte-identical ZIPs and SHA-256 checksums
+            _repo_generator.generate_repository(src_tmp, out1, optimize_pngs=False)
+            _repo_generator.generate_repository(src_tmp, out2, optimize_pngs=False)
+            z1 = os.path.join(out1, 'omega', 'zips', 'plugin.test.demo', 'plugin.test.demo-1.0.0.omega.1.zip')
+            z2 = os.path.join(out2, 'omega', 'zips', 'plugin.test.demo', 'plugin.test.demo-1.0.0.omega.1.zip')
+            with open(z1, 'rb') as f1, open(z2, 'rb') as f2:
+                self.assertEqual(f1.read(), f2.read())
+            with open(z1 + '.sha256', 'r', encoding='utf-8') as s1, open(z2 + '.sha256', 'r', encoding='utf-8') as s2:
+                self.assertEqual(s1.read(), s2.read())
+
+            # Incremental reuse from previous_dir adopts pre-existing ZIP verbatim
+            marker_zip = os.path.join(rel_dir, 'plugin.test.demo-1.0.0.omega.1.zip')
+            with zipfile.ZipFile(marker_zip, 'w', compression=zipfile.ZIP_DEFLATED) as zf:
+                zf.writestr('plugin.test.demo/addon.xml', addon_xml)
+                zf.writestr('plugin.test.demo/marker.txt', 'from-release-dir')
+            with tempfile.TemporaryDirectory() as out3:
+                _repo_generator.generate_repository(src_tmp, out3, release_zips_dir=rel_dir)
+                z3 = os.path.join(out3, 'omega', 'zips', 'plugin.test.demo', 'plugin.test.demo-1.0.0.omega.1.zip')
+                with zipfile.ZipFile(z3, 'r') as zf:
+                    self.assertIn('plugin.test.demo/marker.txt', zf.namelist())
+
+                # Reusing out3 as previous_dir preserves marker.txt without re-zipping
+                with tempfile.TemporaryDirectory() as out4:
+                    _repo_generator.generate_repository(src_tmp, out4, previous_dir=out3)
+                    z4 = os.path.join(out4, 'omega', 'zips', 'plugin.test.demo', 'plugin.test.demo-1.0.0.omega.1.zip')
+                    with zipfile.ZipFile(z4, 'r') as zf:
+                        self.assertIn('plugin.test.demo/marker.txt', zf.namelist())
+

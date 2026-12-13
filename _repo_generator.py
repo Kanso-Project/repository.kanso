@@ -9,8 +9,14 @@ import os
 import shutil
 import subprocess
 import sys
+import urllib.error
+import urllib.request
 import xml.etree.ElementTree as ET
 import zipfile
+
+_FIXED_ZIP_DT = (2026, 1, 1, 0, 0, 0)
+_FIXED_INDEX_MTIME = datetime.datetime(2026, 1, 1, 0, 0, 0, tzinfo=datetime.timezone.utc).timestamp()
+_GH_ORG = "Kanso-Project"
 
 CHANNELS = ("repo", "omega", "piers")
 CHANNEL_TITLES = {
@@ -73,7 +79,7 @@ def _format_nginx_entry(name: str, is_dir: bool, size_bytes: int = 0, mtime: flo
     )
 
 
-def _write_dir_index(folder_path: str, rel_title: str) -> None:
+def _write_dir_index(folder_path: str, rel_title: str, deterministic: bool = True) -> None:
     entries = ['<a href="../">../</a>']
     for item in sorted(os.listdir(folder_path)):
         if item == "index.html" or item.startswith("."):
@@ -81,7 +87,8 @@ def _write_dir_index(folder_path: str, rel_title: str) -> None:
         item_path = os.path.join(folder_path, item)
         is_dir = os.path.isdir(item_path)
         st = os.stat(item_path)
-        entries.append(_format_nginx_entry(item, is_dir, st.st_size, st.st_mtime))
+        mtime = _FIXED_INDEX_MTIME if deterministic else st.st_mtime
+        entries.append(_format_nginx_entry(item, is_dir, st.st_size, mtime))
 
     html = (
         f"<!DOCTYPE html>\n<html>\n<head>\n    <title>Index of /{rel_title}/</title>\n</head>\n"
@@ -91,6 +98,77 @@ def _write_dir_index(folder_path: str, rel_title: str) -> None:
     )
     with open(os.path.join(folder_path, "index.html"), "w", encoding="utf-8") as f:
         f.write(html)
+
+
+def _write_zip_sha256(zip_path: str) -> str:
+    with open(zip_path, "rb") as f:
+        zip_hash = _sha256_bytes(f.read())
+    with open(zip_path + ".sha256", "w", encoding="utf-8") as f:
+        f.write(zip_hash + "\n")
+    return zip_hash
+
+
+def _verify_zip_matches_addon(zip_path: str, addon_id: str, version: str) -> bool:
+    if not os.path.isfile(zip_path) or os.path.getsize(zip_path) == 0:
+        return False
+    try:
+        with zipfile.ZipFile(zip_path, "r") as zf:
+            xml_bytes = zf.read(f"{addon_id}/addon.xml")
+        root = ET.fromstring(xml_bytes)
+        return root.get("id") == addon_id and root.get("version") == version
+    except Exception:
+        return False
+
+
+def _try_reuse_existing_zip(src_zip: str, addon_id: str, version: str, dest_zip: str) -> bool:
+    if not _verify_zip_matches_addon(src_zip, addon_id, version):
+        return False
+    os.makedirs(os.path.dirname(dest_zip), exist_ok=True)
+    shutil.copy2(src_zip, dest_zip)
+    sha_src = src_zip + ".sha256"
+    if os.path.isfile(sha_src):
+        with open(sha_src, "r", encoding="utf-8") as f:
+            expected = f.read().strip()
+        with open(dest_zip, "rb") as f:
+            actual = _sha256_bytes(f.read())
+        if expected == actual:
+            shutil.copy2(sha_src, dest_zip + ".sha256")
+            return True
+    _write_zip_sha256(dest_zip)
+    return True
+
+
+def _try_download_gh_release_zip(addon_id: str, version: str, dest_zip: str) -> bool:
+    repo_name = "repository.kanso" if addon_id == "repository.kanso" else addon_id
+    tag = f"v{version}"
+    url = f"https://github.com/{_GH_ORG}/{repo_name}/releases/download/{tag}/{addon_id}-{version}.zip"
+    headers = {"User-Agent": "Kanso-Repo-Generator/2.0"}
+    token = os.environ.get("GH_TOKEN") or os.environ.get("GITHUB_TOKEN") or ""
+    if token:
+        headers["Authorization"] = f"Bearer {token}"
+    os.makedirs(os.path.dirname(dest_zip), exist_ok=True)
+    tmp_zip = dest_zip + ".download.tmp"
+    try:
+        req = urllib.request.Request(url, headers=headers)
+        with urllib.request.urlopen(req, timeout=30) as resp:
+            if getattr(resp, "status", 200) != 200:
+                return False
+            data = resp.read()
+        with open(tmp_zip, "wb") as f:
+            f.write(data)
+        if not _verify_zip_matches_addon(tmp_zip, addon_id, version):
+            os.remove(tmp_zip)
+            return False
+        os.replace(tmp_zip, dest_zip)
+        _write_zip_sha256(dest_zip)
+        return True
+    except (urllib.error.URLError, OSError, TimeoutError, ValueError):
+        if os.path.isfile(tmp_zip):
+            try:
+                os.remove(tmp_zip)
+            except OSError:
+                pass
+        return False
 
 
 def _package_addon_zip(src_dir: str, addon_id: str, zip_path: str, optimize_pngs: bool = False) -> None:
@@ -114,12 +192,13 @@ def _package_addon_zip(src_dir: str, addon_id: str, zip_path: str, optimize_pngs
                 full_path = os.path.join(root, fn)
                 rel_path = os.path.relpath(full_path, src_dir)
                 arcname = os.path.join(addon_id, rel_path).replace(os.sep, "/")
-                zf.write(full_path, arcname)
+                zinfo = zipfile.ZipInfo(filename=arcname, date_time=_FIXED_ZIP_DT)
+                zinfo.compress_type = zipfile.ZIP_DEFLATED
+                zinfo.external_attr = 0o644 << 16
+                with open(full_path, "rb") as fh:
+                    zf.writestr(zinfo, fh.read())
 
-    with open(zip_path, "rb") as f:
-        zip_hash = _sha256_bytes(f.read())
-    with open(zip_path + ".sha256", "w", encoding="utf-8") as f:
-        f.write(zip_hash + "\n")
+    _write_zip_sha256(zip_path)
 
 
 def _copy_addon_metadata(src_dir: str, addon_root: ET.Element, dest_dir: str) -> None:
@@ -176,12 +255,12 @@ def _build_root_index(output_root: str, channel_addons: dict[str, list[dict]], r
     for fn in sorted(os.listdir(output_root)):
         if fn.endswith((".zip", ".sha256")):
             st = os.stat(os.path.join(output_root, fn))
-            autoindex_entries.append(_format_nginx_entry(fn, False, st.st_size, st.st_mtime))
+            autoindex_entries.append(_format_nginx_entry(fn, False, st.st_size, _FIXED_INDEX_MTIME))
     for ch in CHANNELS:
         ch_dir = os.path.join(output_root, ch)
         if os.path.isdir(ch_dir):
             st = os.stat(ch_dir)
-            autoindex_entries.append(_format_nginx_entry(ch, True, st.st_size, st.st_mtime))
+            autoindex_entries.append(_format_nginx_entry(ch, True, st.st_size, _FIXED_INDEX_MTIME))
 
     sections_html = []
     for ch in CHANNELS:
@@ -318,7 +397,14 @@ def _build_root_index(output_root: str, channel_addons: dict[str, list[dict]], r
         f.write(html)
 
 
-def generate_repository(source_root: str, output_root: str, optimize_pngs: bool = False) -> dict[str, list[dict]]:
+def generate_repository(
+    source_root: str,
+    output_root: str,
+    optimize_pngs: bool = False,
+    previous_dir: str | None = None,
+    release_zips_dir: str | None = None,
+    prefer_gh_release: bool = False,
+) -> dict[str, list[dict]]:
     os.makedirs(output_root, exist_ok=True)
     open(os.path.join(output_root, ".nojekyll"), "w", encoding="utf-8").close()
 
@@ -336,6 +422,7 @@ def generate_repository(source_root: str, output_root: str, optimize_pngs: bool 
 
         addons_root = ET.Element("addons")
         metas: list[dict] = []
+        counts = {"reused": 0, "release_dir": 0, "gh_release": 0, "zipped": 0}
 
         for entry in sorted(os.listdir(ch_src)):
             if entry == "zips" or entry.startswith("."):
@@ -354,7 +441,26 @@ def generate_repository(source_root: str, output_root: str, optimize_pngs: bool 
             dest_addon_dir = os.path.join(zips_out, addon_id)
             zip_filename = f"{addon_id}-{version}.zip"
             zip_path = os.path.join(dest_addon_dir, zip_filename)
-            _package_addon_zip(addon_dir, addon_id, zip_path, optimize_pngs=optimize_pngs)
+
+            assembled = False
+            if release_zips_dir:
+                cand = os.path.join(release_zips_dir, zip_filename)
+                if _try_reuse_existing_zip(cand, addon_id, version, zip_path):
+                    counts["release_dir"] += 1
+                    assembled = True
+            if not assembled and previous_dir:
+                prev_zip = os.path.join(previous_dir, ch, "zips", addon_id, zip_filename)
+                if _try_reuse_existing_zip(prev_zip, addon_id, version, zip_path):
+                    counts["reused"] += 1
+                    assembled = True
+            if not assembled and prefer_gh_release:
+                if _try_download_gh_release_zip(addon_id, version, zip_path):
+                    counts["gh_release"] += 1
+                    assembled = True
+            if not assembled:
+                _package_addon_zip(addon_dir, addon_id, zip_path, optimize_pngs=optimize_pngs)
+                counts["zipped"] += 1
+
             _copy_addon_metadata(addon_dir, addon_root, dest_addon_dir)
             _write_dir_index(dest_addon_dir, f"{ch}/zips/{addon_id}")
 
@@ -388,7 +494,12 @@ def generate_repository(source_root: str, output_root: str, optimize_pngs: bool 
         _write_dir_index(zips_out, f"{ch}/zips")
         _write_dir_index(ch_out, ch)
         channel_addons[ch] = metas
-        print(f"[{ch}] Generated {len(metas)} add-on(s), sha256={_sha256_bytes(gz_bytes)[:12]}...")
+        print(
+            f"[{ch}] Generated {len(metas)} add-on(s) "
+            f"(reused={counts['reused']}, gh_release={counts['gh_release']}, "
+            f"release_dir={counts['release_dir']}, zipped={counts['zipped']}), "
+            f"sha256={_sha256_bytes(gz_bytes)[:12]}..."
+        )
 
     _build_root_index(output_root, channel_addons, repo_zip_name)
     return channel_addons
@@ -421,6 +532,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Generate Kanso multi-channel Kodi repository.")
     parser.add_argument("--source-dir", default=os.path.dirname(os.path.abspath(__file__)))
     parser.add_argument("--output-dir", default=os.path.join(os.path.dirname(os.path.abspath(__file__)), "dist_pages"))
+    parser.add_argument("--previous-dir", default=None, help="Existing Pages tree to reuse unchanged addon ZIPs from.")
+    parser.add_argument("--release-zips-dir", default=None, help="Directory of pre-built release ZIPs to adopt directly.")
+    parser.add_argument("--prefer-gh-release", action="store_true", help="Download newly released addon ZIPs from GitHub Releases before falling back to local zipping.")
     parser.add_argument("--optimize-pngs", action="store_true")
     parser.add_argument("--verify-only", action="store_true")
     args = parser.parse_args()
@@ -429,7 +543,14 @@ def main() -> int:
         verify_output(args.output_dir)
         return 0
 
-    generate_repository(args.source_dir, args.output_dir, optimize_pngs=args.optimize_pngs)
+    generate_repository(
+        args.source_dir,
+        args.output_dir,
+        optimize_pngs=args.optimize_pngs,
+        previous_dir=args.previous_dir,
+        release_zips_dir=args.release_zips_dir,
+        prefer_gh_release=args.prefer_gh_release,
+    )
     verify_output(args.output_dir)
     return 0
 

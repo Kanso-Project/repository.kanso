@@ -2,7 +2,7 @@ name: Update Modules & Publish Pages
 
 on:
   repository_dispatch:
-    types: [update]
+    types: [update, batch_update]
   workflow_dispatch:
     inputs:
       channel:
@@ -16,6 +16,11 @@ on:
         required: false
         default: false
         type: boolean
+      pins:
+        description: Optional JSON array of {addon_id, channel, tag} objects to batch-pin in one publish
+        required: false
+        default: ''
+        type: string
   push:
     branches: [main]
     paths:
@@ -53,36 +58,86 @@ jobs:
         with:
           python-version: '3.12'
 
-      - name: Install oxipng
+      - name: Update Submodule Pointer(s)
+        id: pin
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          SINGLE_ADDON: ${{ github.event.client_payload.addon_id }}
+          SINGLE_CHANNEL: ${{ github.event.client_payload.channel }}
+          SINGLE_TAG: ${{ github.event.client_payload.tag }}
+          BATCH_UPDATES: ${{ toJson(github.event.client_payload.updates) }}
+          INPUT_PINS: ${{ inputs.pins }}
+          INPUT_CHANNEL: ${{ inputs.channel }}
+          INPUT_SYNC_REMOTE: ${{ inputs.sync_remote }}
         run: |
-          if ! command -v oxipng >/dev/null 2>&1; then
-            (sudo apt-get update -qq && sudo apt-get install -y -qq oxipng) || true
-          fi
+          python3 - << 'PY'
+          import json, os, subprocess, sys
 
-      - name: Update Submodule Pointer
-        run: |
-          if [ "${{ github.event_name }}" = "repository_dispatch" ]; then
-            ADDON_ID="${{ github.event.client_payload.addon_id }}"
-            CHANNEL="${{ github.event.client_payload.channel }}"
-            TAG="${{ github.event.client_payload.tag }}"
-            SUBPATH="${CHANNEL}/${ADDON_ID}"
-            echo "Pinning ${SUBPATH} to tag ${TAG}"
-            if [ "$ADDON_ID" = "repository.kanso" ]; then
-              echo "repository.kanso is in-tree; skipping submodule checkout."
-            elif [ -d "$SUBPATH" ]; then
-              git -C "$SUBPATH" fetch --tags origin
-              git -C "$SUBPATH" checkout --detach "refs/tags/${TAG}"
-            else
-              echo "ERROR: Submodule path $SUBPATH does not exist."
-              exit 1
-            fi
-          elif [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.sync_remote }}" = "true" ]; then
-            if [ "${{ inputs.channel }}" = "all" ]; then
-              git submodule update --init --recursive --remote --checkout
-            else
-              git submodule update --init --recursive --remote --checkout "${{ inputs.channel }}/*"
-            fi
-          fi
+          def sh(cmd, cwd=None):
+              print(f"  $ {' '.join(cmd)}", flush=True)
+              subprocess.run(cmd, cwd=cwd, check=True)
+
+          event_name = os.environ.get("EVENT_NAME", "")
+          event_action = os.environ.get("EVENT_ACTION", "")
+          updates = []
+
+          if event_name == "repository_dispatch":
+              if event_action == "batch_update":
+                  raw = os.environ.get("BATCH_UPDATES", "")
+                  parsed = json.loads(raw) if raw and raw != "null" else []
+                  if not isinstance(parsed, list) or not parsed:
+                      print("ERROR: batch_update requires non-empty client_payload.updates array.", file=sys.stderr)
+                      sys.exit(1)
+                  updates = parsed
+              else:
+                  updates = [{
+                      "addon_id": os.environ.get("SINGLE_ADDON", ""),
+                      "channel": os.environ.get("SINGLE_CHANNEL", ""),
+                      "tag": os.environ.get("SINGLE_TAG", ""),
+                  }]
+          elif event_name == "workflow_dispatch":
+              raw_pins = (os.environ.get("INPUT_PINS") or "").strip()
+              if raw_pins:
+                  parsed = json.loads(raw_pins)
+                  if not isinstance(parsed, list):
+                      print("ERROR: pins input must be a JSON array.", file=sys.stderr)
+                      sys.exit(1)
+                  updates = parsed
+              elif os.environ.get("INPUT_SYNC_REMOTE") == "true":
+                  ch = os.environ.get("INPUT_CHANNEL", "all")
+                  if ch == "all":
+                      sh(["git", "submodule", "update", "--init", "--recursive", "--remote", "--checkout"])
+                  else:
+                      sh(["git", "submodule", "update", "--init", "--recursive", "--remote", "--checkout", f"{ch}/*"])
+
+          pinned_labels = []
+          for item in updates:
+              addon_id = str(item.get("addon_id") or "").strip()
+              channel = str(item.get("channel") or "").strip()
+              tag = str(item.get("tag") or "").strip()
+              if not (addon_id and channel and tag):
+                  print(f"ERROR: Invalid update entry: {item}", file=sys.stderr)
+                  sys.exit(1)
+              subpath = f"{channel}/{addon_id}"
+              print(f"Pinning {subpath} to tag {tag}", flush=True)
+              if addon_id == "repository.kanso":
+                  print("repository.kanso is in-tree; skipping submodule checkout.")
+                  pinned_labels.append(f"{channel}/{addon_id}@{tag}")
+                  continue
+              if not os.path.isdir(subpath):
+                  print(f"ERROR: Submodule path {subpath} does not exist.", file=sys.stderr)
+                  sys.exit(1)
+              sh(["git", "-C", subpath, "fetch", "--tags", "origin"])
+              sh(["git", "-C", subpath, "checkout", "--detach", f"refs/tags/{tag}"])
+              pinned_labels.append(f"{channel}/{addon_id}@{tag}")
+
+          summary = ", ".join(pinned_labels) if pinned_labels else "sync submodule pointers"
+          gh_out = os.environ.get("GITHUB_OUTPUT")
+          if gh_out:
+              with open(gh_out, "a", encoding="utf-8") as fh:
+                  fh.write(f"commit_summary={summary}\n")
+          PY
 
       - name: Commit Updated Submodule Pointers
         run: |
@@ -90,8 +145,10 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            if [ "${{ github.event_name }}" = "repository_dispatch" ]; then
+            if [ "${{ github.event_name }}" = "repository_dispatch" ] && [ "${{ github.event.action }}" = "update" ]; then
               MSG="chore(repo): update ${{ github.event.client_payload.channel }}/${{ github.event.client_payload.addon_id }} to ${{ github.event.client_payload.tag }}"
+            elif [ -n "${{ steps.pin.outputs.commit_summary }}" ] && [ "${{ steps.pin.outputs.commit_summary }}" != "sync submodule pointers" ]; then
+              MSG="chore(repo): batch update ${{ steps.pin.outputs.commit_summary }}"
             else
               MSG="chore(repo): sync submodule pointers"
             fi
@@ -102,9 +159,26 @@ jobs:
             git push origin HEAD:main
           fi
 
-      - name: Generate Multi-Channel Repository
+      - name: Fetch Current Pages Tree for Incremental Reuse
+        env:
+          KANSO_REPO_TOKEN: ${{ secrets.KANSO_REPO_TOKEN }}
         run: |
-          python3 _repo_generator.py --optimize-pngs --output-dir dist_pages
+          rm -rf prev_pages
+          if [ -n "$KANSO_REPO_TOKEN" ]; then
+            git clone --depth=1 "https://x-access-token:${KANSO_REPO_TOKEN}@github.com/Kanso-Project/kanso-project.github.io.git" prev_pages || true
+          else
+            git clone --depth=1 "https://github.com/Kanso-Project/kanso-project.github.io.git" prev_pages || true
+          fi
+
+      - name: Assemble Multi-Channel Repository (Incremental + GitHub Release ZIPs)
+        env:
+          GH_TOKEN: ${{ secrets.KANSO_REPO_TOKEN || secrets.GITHUB_TOKEN }}
+        run: |
+          PREV_ARGS=""
+          if [ -d prev_pages ]; then
+            PREV_ARGS="--previous-dir prev_pages"
+          fi
+          python3 _repo_generator.py $PREV_ARGS --prefer-gh-release --output-dir dist_pages
 
       - name: Deploy Zero-Bloat Orphan Build to kanso-project.github.io
         env:

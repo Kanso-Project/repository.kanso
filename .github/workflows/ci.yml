@@ -3,6 +3,12 @@ name: CI
 on:
   push:
     branches: [main]
+    paths:
+      - '_repo_generator.py'
+      - 'repo/repository.kanso/**'
+      - '.gitmodules'
+      - 'tests/**'
+      - '.github/workflows/**'
   pull_request:
     branches: [main]
 
@@ -19,6 +25,14 @@ jobs:
         uses: actions/setup-python@v6
         with:
           python-version: '3.12'
+
+      - name: Cache pip packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pip
+          key: ${{ runner.os }}-pip-3.12-repo-kanso-qa
+          restore-keys: |
+            ${{ runner.os }}-pip-3.12-
 
       - name: Install QA Tools
         run: pip install --disable-pip-version-check ruff pytest
