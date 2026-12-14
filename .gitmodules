@@ -70,3 +70,6 @@
 	path = piers/plugin.autowidget.kanso
 	url = https://github.com/Kanso-Project/plugin.autowidget.kanso.git
 	branch = piers
+[submodule "piers/metadata.anime.kanso"]
+	path = piers/metadata.anime.kanso
+	url = https://github.com/Kanso-Project/metadata.anime.kanso.git
