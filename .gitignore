@@ -11,3 +11,6 @@ omega/zips/
 piers/zips/
 .DS_Store
 thumbs.db
+AGENTS.local.md
+.env.local
+.gemini/
