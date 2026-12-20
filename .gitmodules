@@ -26,9 +26,9 @@
 	path = omega/metadata.anime.kanso
 	url = https://github.com/Kanso-Project/metadata.anime.kanso.git
 	branch = main
-[submodule "omega/service.kanso.flaresolverr"]
-	path = omega/service.kanso.flaresolverr
-	url = https://github.com/Kanso-Project/service.kanso.flaresolverr.git
+[submodule "omega/service.kanso.gatecrasher"]
+	path = omega/service.kanso.gatecrasher
+	url = https://github.com/Kanso-Project/service.kanso.gatecrasher.git
 	branch = main
 [submodule "omega/service.kanso.megacloud"]
 	path = omega/service.kanso.megacloud

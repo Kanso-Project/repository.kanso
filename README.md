@@ -5,7 +5,7 @@ Official multi-channel Kodi repository aggregator (**`v2.0.0`**, SHA-256 verifie
 ## Channels (`v2.0.0`)
 
 - **`repo/` (Universal — all Kodi versions):** `repository.kanso`, `resource.images.studios.kanso.coloured`, `resource.images.studios.kanso.white`.
-- **`omega/` (Kodi 21 Omega, `20.9.1`–`21.89.999`):** `plugin.video.kanso`, `plugin.autowidget.kanso`, `service.kanso`, `service.scraper.kanso`, `service.kanso.megacloud`, `context.kanso`, `service.subtitles.kanso`, `metadata.anime.kanso`, and `service.kanso.flaresolverr` *(experimental Linux-only PoC)*.
+- **`omega/` (Kodi 21 Omega, `20.9.1`–`21.89.999`):** `plugin.video.kanso`, `plugin.autowidget.kanso`, `service.kanso`, `service.scraper.kanso`, `service.kanso.megacloud`, `context.kanso`, `service.subtitles.kanso`, `metadata.anime.kanso`, and `service.kanso.gatecrasher` *(experimental Linux-only PoC)*.
 - **`piers/` (Kodi 22 Piers, `>= 21.90.701`):** `plugin.video.kanso`, `plugin.autowidget.kanso`, `service.kanso`, `service.scraper.kanso`, `service.kanso.megacloud`, `context.kanso`, `service.subtitles.kanso`, and `metadata.anime.kanso`.
 
 ## Kodi File Manager Installation

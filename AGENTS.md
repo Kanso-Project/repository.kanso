@@ -15,8 +15,8 @@ python3 -m compileall -q _repo_generator.py tests
 - **Add-on ID:** `repository.kanso` (*Kanso Project Repository*, `v2.0.0`, universal `repo/` channel).
 - **Extension:** `xbmc.addon.repository` declaring 3 gzip-compressed, SHA-256-verified channels hosted on `https://kanso-project.github.io/`:
   - `repo/` (all Kodi versions): `repository.kanso`, `resource.images.studios.kanso.coloured`, `resource.images.studios.kanso.white`.
-  - `omega/` (`minversion="20.9.1" maxversion="21.89.999"`): 9 Omega add-ons (`plugin.video.kanso`, `plugin.autowidget.kanso`, `service.kanso`, `service.scraper.kanso`, `service.kanso.megacloud`, `context.kanso`, `service.subtitles.kanso`, `metadata.anime.kanso`, `service.kanso.flaresolverr`).
-  - `piers/` (`minversion="21.90.701"`): 8 Piers add-ons (same set minus Linux-only `service.kanso.flaresolverr`).
+  - `omega/` (`minversion="20.9.1" maxversion="21.89.999"`): 9 Omega add-ons (`plugin.video.kanso`, `plugin.autowidget.kanso`, `service.kanso`, `service.scraper.kanso`, `service.kanso.megacloud`, `context.kanso`, `service.subtitles.kanso`, `metadata.anime.kanso`, `service.kanso.gatecrasher`).
+  - `piers/` (`minversion="21.90.701"`): 8 Piers add-ons (same set minus Linux-only `service.kanso.gatecrasher`).
 
 ## 3. Dependency (`C-27`) & Hosting Contracts
 

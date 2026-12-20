@@ -76,7 +76,7 @@ class TestRepositoryKanso(unittest.TestCase):
             'omega/context.kanso',
             'omega/service.subtitles.kanso',
             'omega/metadata.anime.kanso',
-            'omega/service.kanso.flaresolverr',
+            'omega/service.kanso.gatecrasher',
             'omega/service.kanso.megacloud',
             'omega/service.scraper.kanso',
             'omega/plugin.autowidget.kanso',
