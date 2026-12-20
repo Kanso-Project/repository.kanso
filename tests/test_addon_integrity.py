@@ -85,6 +85,7 @@ class TestRepositoryKanso(unittest.TestCase):
             'piers/context.kanso',
             'piers/service.subtitles.kanso',
             'piers/metadata.anime.kanso',
+            'piers/service.kanso.gatecrasher',
             'piers/service.kanso.megacloud',
             'piers/service.scraper.kanso',
             'piers/plugin.autowidget.kanso',

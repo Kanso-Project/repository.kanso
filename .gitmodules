@@ -73,3 +73,7 @@
 [submodule "piers/metadata.anime.kanso"]
 	path = piers/metadata.anime.kanso
 	url = https://github.com/Kanso-Project/metadata.anime.kanso.git
+[submodule "piers/service.kanso.gatecrasher"]
+	path = piers/service.kanso.gatecrasher
+	url = https://github.com/Kanso-Project/service.kanso.gatecrasher.git
+	branch = main
