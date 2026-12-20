@@ -140,15 +140,22 @@ jobs:
           PY
 
       - name: Commit Updated Submodule Pointers
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          EVENT_ACTION: ${{ github.event.action }}
+          PAYLOAD_CHANNEL: ${{ github.event.client_payload.channel }}
+          PAYLOAD_ADDON_ID: ${{ github.event.client_payload.addon_id }}
+          PAYLOAD_TAG: ${{ github.event.client_payload.tag }}
+          COMMIT_SUMMARY: ${{ steps.pin.outputs.commit_summary }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add -A
           if ! git diff --cached --quiet; then
-            if [ "${{ github.event_name }}" = "repository_dispatch" ] && [ "${{ github.event.action }}" = "update" ]; then
-              MSG="chore(repo): update ${{ github.event.client_payload.channel }}/${{ github.event.client_payload.addon_id }} to ${{ github.event.client_payload.tag }}"
-            elif [ -n "${{ steps.pin.outputs.commit_summary }}" ] && [ "${{ steps.pin.outputs.commit_summary }}" != "sync submodule pointers" ]; then
-              MSG="chore(repo): batch update ${{ steps.pin.outputs.commit_summary }}"
+            if [ "$EVENT_NAME" = "repository_dispatch" ] && [ "$EVENT_ACTION" = "update" ]; then
+              MSG="chore(repo): update $PAYLOAD_CHANNEL/$PAYLOAD_ADDON_ID to $PAYLOAD_TAG"
+            elif [ -n "$COMMIT_SUMMARY" ] && [ "$COMMIT_SUMMARY" != "sync submodule pointers" ]; then
+              MSG="chore(repo): batch update $COMMIT_SUMMARY"
             else
               MSG="chore(repo): sync submodule pointers"
             fi
