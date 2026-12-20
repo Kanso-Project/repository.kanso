@@ -35,6 +35,7 @@ EXCLUDE_DIRS = frozenset({
     "__pycache__",
     "tests",
     "docs",
+    "extras",
     "teamwork",
     "scratch",
     "dist",
