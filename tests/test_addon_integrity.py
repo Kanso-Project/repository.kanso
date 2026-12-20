@@ -107,7 +107,7 @@ class TestRepositoryKanso(unittest.TestCase):
             _repo_generator.verify_output(tmp)
             self.assertEqual(len(channels['repo']), 3)
             self.assertEqual(len(channels['omega']), 9)
-            self.assertEqual(len(channels['piers']), 8)
+            self.assertEqual(len(channels['piers']), 9)
 
             with open(os.path.join(tmp, 'omega', 'zips', 'addons.xml.gz'), 'rb') as f:
                 gz = f.read()

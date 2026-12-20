@@ -28,6 +28,7 @@ EXCLUDE_DIRS = frozenset({
     ".git",
     ".github",
     ".agents",
+    ".gemini",
     ".pytest_cache",
     ".ruff_cache",
     ".benchmarks",
@@ -49,6 +50,9 @@ EXCLUDE_FILES = frozenset({
     "thumbs.db",
     "pyproject.toml",
     "requirements-dev.txt",
+    "AGENTS.md",
+    "WORKSPACE_AGENTS.md",
+    "AGENTS.local.md",
 })
 
 
